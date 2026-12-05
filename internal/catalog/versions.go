@@ -158,6 +158,33 @@ func validateMinimumTemper(value string) error {
 	return nil
 }
 
+// TemperUpdate is an advisory from a catalog snapshot for the installed client.
+type TemperUpdate struct {
+	Installed string `json:"installed"`
+	Latest    string `json:"latest"`
+}
+
+func stableTemperVersion(value string) bool {
+	release, _, _ := strings.Cut(value, "+")
+	return !strings.Contains(release, "-") && softwareversion.Validate("semver", value) == nil
+}
+
+// TemperUpdate compares the catalog's optional stable release with the client.
+// Missing or invalid advisory metadata never blocks use of a catalog.
+func (d Document) TemperUpdate(installed string) *TemperUpdate {
+	if !stableTemperVersion(d.LatestTemper) {
+		return nil
+	}
+	if reason, err := needsTemper(d.LatestTemper, installed); err == nil && reason != "" {
+		return &TemperUpdate{Installed: installed, Latest: d.LatestTemper}
+	}
+	return nil
+}
+
+func (u TemperUpdate) Notice() string {
+	return fmt.Sprintf("Temper %s is available (installed %s). Run brew upgrade temper-sh/temper/temper", u.Latest, u.Installed)
+}
+
 // needsTemper reports the unmet minimum, or "" when client satisfies it.
 // Development builds satisfy every minimum.
 func needsTemper(minimum, client string) (string, error) {

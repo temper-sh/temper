@@ -95,6 +95,10 @@ speed.
 Our [research and guides](https://github.com/temper-sh/temper-sh.github.io)
 explain the model assessments and experiments behind these choices.
 
+A dimmed preset marked **Needs Temper update** shows the minimum version that
+can use it. If the catalog announces a newer Temper release, setup and
+`temper update` show the Homebrew upgrade command.
+
 Each recommendation explains its intended use and main tradeoffs. Specialist
 choices are grouped by task, with guidance on their role in a pipeline. The
 **Other** tab holds additional options outside those recommendations, including

@@ -23,6 +23,7 @@ const (
 )
 
 type PresetOption struct {
+	UpdatePrompt                                                                             string
 	ID, Name, Model, Weights, Engine, Description, AssessmentURL, Tier, Details, Unavailable string
 	UserPreset                                                                               string
 	ForkBaseline                                                                             *setup.ForkBaseline
@@ -39,6 +40,10 @@ type PresetOption struct {
 	Successor, SuccessorUnavailable string
 }
 
+// GroupAsUnavailable places machine refusals after offered presets. A client
+// update keeps the entry in its usual place.
+func (p PresetOption) GroupAsUnavailable() bool { return p.Unavailable != "" && p.UpdatePrompt == "" }
+
 // buildable reports whether the option has a lock to select or customize.
 func (p PresetOption) buildable() bool { return len(p.Lock.Records.Presets) > 0 }
 
@@ -50,8 +55,9 @@ func presetRecord(lock catalog.Lock) (string, catalog.Preset) {
 }
 
 type PresetInput struct {
-	Machine string
-	Presets []PresetOption
+	UpdateNotice string
+	Machine      string
+	Presets      []PresetOption
 	// Groups are the catalog's tabs in order; each may have sections.
 	Groups           []catalog.Group
 	Configuration    setup.Configuration

@@ -11,6 +11,7 @@ import (
 
 	"path/filepath"
 
+	"github.com/temper-sh/temper/internal/buildinfo"
 	"github.com/temper-sh/temper/internal/catalog"
 	"github.com/temper-sh/temper/internal/setup"
 	"github.com/temper-sh/temper/internal/userpreset"
@@ -300,5 +301,32 @@ func TestUpdateNeedsASavedConfiguration(t *testing.T) {
 	}
 	if code, _, err := updateRun(c, "--root", filepath.Join(t.TempDir(), "root")); code == 0 || !strings.Contains(err, "temper init") {
 		t.Fatalf("%d %s", code, err)
+	}
+}
+
+func TestReleaseNoticeWithAllSavedPresetsUsable(t *testing.T) {
+	original := buildinfo.Version
+	buildinfo.Version = "0.6.3"
+	t.Cleanup(func() { buildinfo.Version = original })
+	var started []string
+	c := installableCommand(t, &started, nil)
+	root := filepath.Join(t.TempDir(), "root")
+	if code, _, err := configureRun(c, "--root", root, "--preset", extraction); code != 0 {
+		t.Fatal(err)
+	}
+	d := guidedCatalog(t)
+	d.LatestTemper = "0.6.4"
+	c.Newest = newest(d)
+	code, out, err := updateRun(c, "--root", root, "--dry-run")
+	if code != 0 || strings.Count(out, "Temper 0.6.4 is available") != 1 {
+		t.Fatal(code, out, err)
+	}
+	code, out, err = updateRun(c, "--root", root, "--dry-run", "--json")
+	var result struct {
+		Update  *catalog.TemperUpdate `json:"temper_update"`
+		Changed bool
+	}
+	if e := json.Unmarshal([]byte(out), &result); code != 0 || e != nil || result.Update == nil || result.Update.Latest != "0.6.4" || result.Changed {
+		t.Fatal(out, err, e)
 	}
 }

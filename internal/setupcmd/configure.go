@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/term"
+	"github.com/temper-sh/temper/internal/buildinfo"
 	"github.com/temper-sh/temper/internal/catalog"
 	"github.com/temper-sh/temper/internal/clihelp"
 	"github.com/temper-sh/temper/internal/managed"
@@ -255,6 +256,9 @@ func (c Command) Configure(ctx context.Context, args []string, in io.Reader, out
 			// Discovery happens once outside the terminal state machine. Customizing
 			// settings uses the same resolved software, without further network reads.
 			input := setupui.PresetInput{Machine: fmt.Sprintf("%s · %s RAM · %s free · catalog of %s", facts.Chip, setup.Size(facts.PhysicalMemoryBytes), setup.Size(free), d.Date), Configuration: candidate, NewConfiguration: rev == "", Groups: d.Groups()}
+			if update := d.TemperUpdate(buildinfo.Version); update != nil {
+				input.UpdateNotice = update.Notice()
+			}
 			if c.Harnesses != nil {
 				input.Harnesses, err = c.Harnesses()
 				if err != nil {
@@ -294,7 +298,9 @@ func (c Command) Configure(ctx context.Context, args []string, in io.Reader, out
 			}
 			for _, u := range view.Unavailable {
 				if u.Kind == "preset" {
-					input.Presets = append(input.Presets, unavailableOption(u.ID, u.Presentation, u.Reason))
+					option := unavailableOption(u.ID, u.Presentation, u.Reason)
+					option.UpdatePrompt = u.UpdatePrompt()
+					input.Presets = append(input.Presets, option)
 				}
 			}
 			printResolutions(diagnostics, resolutions)
@@ -322,8 +328,8 @@ func (c Command) Configure(ctx context.Context, args []string, in io.Reader, out
 			}
 			rank := d.PresetRank
 			slices.SortStableFunc(input.Presets, func(a, b setupui.PresetOption) int {
-				if (a.Unavailable == "") != (b.Unavailable == "") {
-					if a.Unavailable == "" {
+				if a.GroupAsUnavailable() != b.GroupAsUnavailable() {
+					if !a.GroupAsUnavailable() {
 						return -1
 					}
 					return 1

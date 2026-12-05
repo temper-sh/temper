@@ -229,3 +229,60 @@ func TestClientsDoNotUseALocalTemplateFromACatalog(t *testing.T) {
 		t.Fatalf("a catalog's local template stayed available: %q", reason)
 	}
 }
+
+func TestDeclaredEngineMinimumSurvivesUnreadableExecutionRecords(t *testing.T) {
+	v := tree(t)
+	engine := record(t, v, "engines", "llama-b10936")
+	engine["minimum_temper"] = "0.7.0"
+	engine["future_engine_option"] = true
+	record(t, v, "artifacts", "qwen-q4")["future_split_format"] = true
+	record(t, v, "presets", "qwen-32k")["future_preset_option"] = true
+	older := read(t, v, "0.6.3")
+	for _, u := range older.Unavailable {
+		if u.Kind == "preset" && u.ID == "qwen-32k" {
+			if u.MinimumTemper != "0.7.0" || u.Presentation.DisplayName == "" || u.UpdatePrompt() == "" {
+				t.Fatalf("unavailable card lacks the known release or title: %+v", u)
+			}
+			if _, ok := older.Document.Presets[u.ID]; ok {
+				t.Fatal("unreadable preset is selectable")
+			}
+			for _, blocked := range read(t, v, "0.7.0").Unavailable {
+				if blocked.MinimumTemper != "" {
+					t.Fatalf("unexpected upgrade claim for unreadable data: %+v", blocked)
+				}
+			}
+			return
+		}
+	}
+	t.Fatal("missing unavailable preset")
+}
+
+func TestLatestTemperIsOptionalStableCatalogAdvice(t *testing.T) {
+	for _, tc := range []struct {
+		latest        any
+		client        string
+		valid, update bool
+	}{
+		{nil, "0.6.3", true, false}, {"0.6.3", "0.6.3", true, false}, {"0.6.2", "0.6.3", true, false},
+		{"0.6.10", "v0.6.3", true, true}, {"0.6.4", buildinfo.DevVersion, true, false},
+		{"0.6.4-beta.1", "0.6.3", false, false}, {"broken", "0.6.3", false, false}, {map[string]any{"release": "0.6.4"}, "0.6.3", false, false},
+	} {
+		v := tree(t)
+		if tc.latest != nil {
+			v["latest_temper"] = tc.latest
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = catalog.Parse(raw)
+		if (err == nil) != tc.valid {
+			t.Fatalf("publisher latest %v: %v", tc.latest, err)
+		}
+		d := read(t, v, tc.client).Document
+		update := d.TemperUpdate(tc.client)
+		if (update != nil) != tc.update || len(d.Presets) != 2 {
+			t.Fatalf("client %s, latest %v: %v (%d usable presets)", tc.client, tc.latest, update, len(d.Presets))
+		}
+	}
+}

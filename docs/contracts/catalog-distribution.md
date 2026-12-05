@@ -26,6 +26,18 @@ stored as the new floor. Otherwise it downloads the snapshot and verifies its
 signature, digest and platform before changing local state. Failures leave
 the previous active catalog usable.
 
+A snapshot may carry `latest_temper`, the latest published stable Temper
+version at publication time. Setup reads it from the cached catalog. When the
+installed version is older, setup, `temper update` and `temper catalog update`
+display the version and the Homebrew upgrade command. The two update commands
+include `temper_update` with `installed` and `latest` in JSON when applicable.
+This also works on an unchanged catalog and in a dry run. Older v1 readers
+ignore the optional field.
+
+Inspection lists unavailable preset IDs with their reasons. Inspecting one by
+ID returns its reason and any known client minimum. JSON puts these records in
+`unavailable`. Compiling an unavailable preset still refuses it.
+
 Inspection, stable compilation and rollback use verified local snapshots
 without network access. Rollback selects an exact retained snapshot. The store
 keeps the newest verified channel as the floor even after rollback: an

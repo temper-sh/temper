@@ -2,6 +2,7 @@
 package setupui
 
 type Option struct {
+	UpdatePrompt                          string
 	ID, Name, Description, DisabledReason string
 	Details, AssessmentURL, Size          string
 	Components                            string

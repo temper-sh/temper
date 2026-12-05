@@ -131,6 +131,9 @@ func (m *PresetModel) presetContent(width int) screenBody {
 		if m.input.Machine != "" {
 			body.add(tui.Style(tui.Muted).Width(width).Render(m.input.Machine), false)
 		}
+		if m.input.UpdateNotice != "" {
+			body.add(lipgloss.NewStyle().Foreground(colorWarn).Width(width).Render(m.input.UpdateNotice), false)
+		}
 		rows := m.visible()
 		if len(rows) == 0 {
 			body.add(infoBlock("No "+strings.ToLower(m.currentGroup().DisplayName)+" presets", []string{"Choose another tab to browse available presets. Your selections are kept across tabs."}, width), false)
@@ -142,9 +145,9 @@ func (m *PresetModel) presetContent(width int) screenBody {
 				body.add(lipgloss.NewStyle().Foreground(secondaryNavColors.Name[1]).Bold(true).Width(width).Render(section.DisplayName)+"\n"+
 					lipgloss.NewStyle().Foreground(colorMuted).Width(width).Render(section.Description), false)
 			}
-			if i == 0 || newTask || p.Tier != rows[i-1].Tier || (p.Unavailable == "") != (rows[i-1].Unavailable == "") {
+			if i == 0 || newTask || p.Tier != rows[i-1].Tier || p.GroupAsUnavailable() != rows[i-1].GroupAsUnavailable() {
 				group := tierHeading(catalog.MemoryTier(p.Tier))
-				if p.Unavailable != "" {
+				if p.GroupAsUnavailable() {
 					group = "Unavailable on this machine · " + group
 				}
 				body.add(lipgloss.NewStyle().Foreground(secondaryNavColors.Name[0]).Bold(true).Width(width).Render(group), false)
@@ -221,7 +224,7 @@ func (m *PresetModel) presetContent(width int) screenBody {
 				size = setup.Size(p.ModelBytes) + " download"
 			}
 			card := optionCard(Option{Name: p.heading(background), Size: size, Description: description,
-				Details: details, AssessmentURL: p.AssessmentURL, DisabledReason: p.Unavailable}, mark, focused, width, presetColors)
+				Details: details, AssessmentURL: p.AssessmentURL, DisabledReason: p.Unavailable, UpdatePrompt: p.UpdatePrompt}, mark, focused, width, presetColors)
 			top := body.addCard(card, focused)
 			if focused {
 				body.focusStart, body.focusEnd = top+1, top+1

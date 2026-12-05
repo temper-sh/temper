@@ -6,6 +6,13 @@ workstream through the 1.0 release, record how the skills affected actual work
 and propose a narrow
 improvement only when the phase supplies evidence for it.
 
+## Catalog update notices
+
+The signed catalog owns the published release number. The installed client
+derives its update notice and keeps the release advisory out of exact execution
+locks. Testing the reader with an unreadable target and an explicit engine
+minimum together exposed the ordering failure behind Qwen4's misleading card.
+
 ## Description editing and port-test isolation — 2026-11-09
 
 Testing separated the real owned-listener refusal from range traversal, removing

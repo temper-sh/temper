@@ -22,10 +22,19 @@ type View struct {
 // Unavailable names one record this Temper cannot use and why. For a preset
 // it keeps what the tolerant presentation could read, so it can be shown.
 type Unavailable struct {
-	Kind         string             `json:"kind"`
-	ID           string             `json:"id"`
-	Reason       string             `json:"reason"`
-	Presentation PresetPresentation `json:"-"`
+	Kind          string             `json:"kind"`
+	ID            string             `json:"id"`
+	Reason        string             `json:"reason"`
+	MinimumTemper string             `json:"minimum_temper,omitempty"`
+	Presentation  PresetPresentation `json:"-"`
+}
+
+// UpdatePrompt names the known client requirement independently of execution errors.
+func (u Unavailable) UpdatePrompt() string {
+	if u.MinimumTemper == "" {
+		return ""
+	}
+	return "Needs Temper update · requires " + u.MinimumTemper + " or newer"
 }
 
 // Read is every client's reader. A record it cannot fully read or use is
@@ -33,6 +42,7 @@ type Unavailable struct {
 // a problem shared by every preset (header, platform, router) is an error.
 func Read(data []byte, client string) (View, error) {
 	var raw struct {
+		LatestTemper   yaml.Node            `yaml:"latest_temper"`
 		Schema         string               `yaml:"schema"`
 		Date           string               `yaml:"date"`
 		Platform       string               `yaml:"platform"`
@@ -81,6 +91,9 @@ func Read(data []byte, client string) (View, error) {
 	d := Document{Schema: raw.Schema, Date: raw.Date, Platform: raw.Platform, Runtime: Runtime{Router: router},
 		Artifacts: map[string]Artifact{}, Templates: map[string]Template{}, Engines: map[string]Engine{}, Presets: map[string]Preset{},
 		Presentation: raw.Presentation}
+	if raw.LatestTemper.Kind == yaml.ScalarNode && stableTemperVersion(raw.LatestTemper.Value) {
+		d.LatestTemper = raw.LatestTemper.Value
+	}
 	var view View
 	unavailable := func(kind, id, reason string) {
 		view.Unavailable = append(view.Unavailable, Unavailable{Kind: kind, ID: id, Reason: reason})
@@ -115,14 +128,29 @@ func Read(data []byte, client string) (View, error) {
 		}
 		d.Templates[id] = t
 	}
+	// Read the release floor before decoding the execution record. A future
+	// engine may add fields this client cannot decode along with its minimum.
+	engineRequirements := map[string]Unavailable{}
 	for id, node := range raw.Engines {
+		var header struct {
+			MinimumTemper string `yaml:"minimum_temper"`
+		}
+		if err := node.Decode(&header); err == nil {
+			reason, err := needsTemper(header.MinimumTemper, client)
+			if err != nil {
+				unavailable("engine", id, err.Error())
+				continue
+			}
+			if reason != "" {
+				requirement := Unavailable{Kind: "engine", ID: id, Reason: reason, MinimumTemper: header.MinimumTemper}
+				engineRequirements[id] = requirement
+				view.Unavailable = append(view.Unavailable, requirement)
+				continue
+			}
+		}
 		var e Engine
 		if err := decodeNode(&node, &e); err != nil {
 			unavailable("engine", id, newerTemper(err))
-			continue
-		}
-		if reason, err := needsTemper(e.MinimumTemper, client); err != nil || reason != "" {
-			unavailable("engine", id, orError(reason, err))
 			continue
 		}
 		e = e.knownCapabilities()
@@ -145,9 +173,15 @@ func Read(data []byte, client string) (View, error) {
 	}
 	for id, node := range raw.Presets {
 		var shown struct {
+			Engine       string             `yaml:"engine"`
 			Presentation PresetPresentation `yaml:"presentation"`
 		}
 		_ = node.Decode(&shown)
+		if requirement, ok := engineRequirements[shown.Engine]; ok {
+			reason := fmt.Sprintf("its engine %q is unavailable: %s", shown.Engine, requirement.Reason)
+			view.Unavailable = append(view.Unavailable, Unavailable{Kind: "preset", ID: id, Reason: reason, MinimumTemper: requirement.MinimumTemper, Presentation: shown.Presentation})
+			continue
+		}
 		unavailable := func(kind, id, reason string) {
 			view.Unavailable = append(view.Unavailable, Unavailable{Kind: kind, ID: id, Reason: reason, Presentation: shown.Presentation})
 		}

@@ -26,6 +26,12 @@ source; it is never rewritten.
 
 ## Publish
 
+Set the optional top-level `latest_temper` to the latest published stable
+Temper release that users can install. Use a numbered version such as
+`0.6.3`. When a new engine or model format requires a newer client, declare
+that release separately in the engine's `minimum_temper`. The wizard can then
+explain the requirement even if the installed version cannot decode the files.
+
 The optional `retired_presets` metadata accumulates withdrawal notices. New
 withdrawals of offered IDs use the actual UTC publication day for `retired_on`
 and the catalog date, and retained notices keep their original date. The

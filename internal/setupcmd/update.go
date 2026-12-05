@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/temper-sh/temper/internal/buildinfo"
 	"github.com/temper-sh/temper/internal/catalog"
 	"github.com/temper-sh/temper/internal/catalog/distribution"
 	"github.com/temper-sh/temper/internal/cleanup"
@@ -245,6 +246,10 @@ func (c Command) Update(ctx context.Context, args []string, out, diagnostics io.
 	}
 	result := map[string]any{"schema": "temper-update-result/v1", "catalog_date": view.Document.Date,
 		"presets": results, "software": sortedResolutions(resolutions), "revision": nextRev, "changed": changed, "dry_run": *dry, "prepared": prepared}
+	update := view.Document.TemperUpdate(buildinfo.Version)
+	if update != nil {
+		result["temper_update"] = update
+	}
 	if completionErr != nil {
 		result["error"] = completionErr.Error()
 	}
@@ -260,6 +265,9 @@ func (c Command) Update(ctx context.Context, args []string, out, diagnostics io.
 		return 0
 	}
 	fmt.Fprintf(out, "Catalog of %s\n", view.Document.Date)
+	if update != nil {
+		fmt.Fprintln(out, update.Notice())
+	}
 	for _, r := range results {
 		status := map[string]string{"updated": "updated", "unchanged": "no change", "kept": "kept as it was"}[r.Status]
 		if r.Reason != "" {

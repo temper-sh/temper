@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/temper-sh/temper/internal/catalog"
 	"github.com/temper-sh/temper/internal/catalog/distribution"
 	publication "github.com/temper-sh/temper/internal/software/catalogpublication"
 )
@@ -78,6 +79,9 @@ func runDistribution(ctx context.Context, args []string, stdout, stderr io.Write
 		default:
 			fmt.Fprintf(stdout, "Rolled the catalog back to sequence %d.\n", result.Active.Sequence)
 		}
+		if result.TemperUpdate != nil {
+			fmt.Fprintln(stdout, result.TemperUpdate.Notice())
+		}
 		return 0
 	case "inspect":
 		view, err := distribution.Inspect(*root, trust)
@@ -85,15 +89,24 @@ func runDistribution(ctx context.Context, args []string, stdout, stderr io.Write
 			return failed(stderr, err)
 		}
 		d := view.Active.Document
+		var unavailable []catalog.Unavailable
+		for _, u := range view.Active.Unavailable {
+			if u.Kind == "preset" && (preset == "" || u.ID == preset) {
+				unavailable = append(unavailable, u)
+			}
+		}
 		if preset != "" {
-			if _, ok := d.Presets[preset]; !ok {
+			if _, ok := d.Presets[preset]; !ok && len(unavailable) == 0 {
 				return failed(stderr, clihelp.UnknownID("preset", preset, sortedKeys(d.Presets), "temper catalog inspect --root "+*root))
 			}
 		}
 		if *jsonOutput {
 			result := map[string]any{"active": view.Active.Identity, "latest": view.Latest, "snapshots": view.Snapshots, "catalog": d}
-			if preset != "" {
-				result["preset"] = d.Presets[preset]
+			if len(unavailable) > 0 {
+				result["unavailable"] = unavailable
+			}
+			if record, ok := d.Presets[preset]; ok {
+				result["preset"] = record
 			}
 			return encode(stdout, stderr, result)
 		}
@@ -121,6 +134,13 @@ func runDistribution(ctx context.Context, args []string, stdout, stderr io.Write
 			if p.Presentation.AssessmentURL != "" {
 				fmt.Fprintln(stdout, "  Assessment: "+p.Presentation.AssessmentURL)
 			}
+		}
+		for _, u := range unavailable {
+			reason := u.UpdatePrompt()
+			if reason == "" {
+				reason = u.Reason
+			}
+			fmt.Fprintf(stdout, "%s  %s\n", u.ID, reason)
 		}
 		if preset == "" && len(view.Snapshots) > 1 {
 			fmt.Fprintln(stdout, "\nKept catalogs (roll back with: temper catalog rollback --snapshot SHA256):")

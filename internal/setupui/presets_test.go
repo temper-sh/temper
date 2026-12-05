@@ -311,7 +311,7 @@ func TestWizardRetainsAuthoredPresetSourceWhenReselectingAndCustomizing(t *testi
 
 func TestPresetWithoutALockShowsWhyAndCannotBeSelected(t *testing.T) {
 	m := presetEditor(t, "qwen3.5-4b-q4km-off")
-	m.input.Presets = append(m.input.Presets, PresetOption{ID: "future", Name: "Future model", Description: "A later model.", Group: m.input.Presets[0].Group, Unavailable: "needs Temper 0.2.0 or newer"})
+	m.input.Presets = append(m.input.Presets, PresetOption{ID: "future", Name: "Future model", Description: "A later model.", Group: m.input.Presets[0].Group, Unavailable: "needs Temper 0.2.0 or newer", UpdatePrompt: "Needs Temper update · requires 0.2.0 or newer"})
 	m.group = m.input.Presets[0].Group
 	m.cursor = slices.IndexFunc(m.visible(), func(p PresetOption) bool { return p.ID == "future" })
 	editorKey(m, ' ')
@@ -322,7 +322,10 @@ func TestPresetWithoutALockShowsWhyAndCannotBeSelected(t *testing.T) {
 	if m.field != "" || !strings.Contains(m.notice, "needs Temper 0.2.0") {
 		t.Fatalf("customized a preset without a lock: %q", m.notice)
 	}
-	if view := m.View().Content; !strings.Contains(view, "needs Temper 0.2.0") || strings.Contains(view, "Context 0") {
+	m.notice = ""
+	m.input.UpdateNotice = "Temper 0.2.0 is available"
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 60})
+	if view := m.View().Content; !strings.Contains(view, "Needs Temper update") || !strings.Contains(view, m.input.UpdateNotice) || strings.Contains(view, "Unavailable on this machine") || strings.Contains(view, "Context 0") {
 		t.Fatalf("card did not explain or showed empty settings:\n%s", view)
 	}
 }

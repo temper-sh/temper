@@ -45,6 +45,7 @@ var revisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 type Document struct {
+	LatestTemper   string                `yaml:"latest_temper,omitempty" json:"latest_temper,omitempty"`
 	Schema         string                `yaml:"schema" json:"schema"`
 	Date           string                `yaml:"date" json:"date"`
 	Platform       string                `yaml:"platform" json:"platform"`
@@ -331,6 +332,9 @@ func (d *Document) normalize() {
 // Validate is the publisher's complete check: every execution record, every
 // presentation value and the editorial rules.
 func (d Document) Validate() error {
+	if d.LatestTemper != "" && !stableTemperVersion(d.LatestTemper) {
+		return fmt.Errorf("latest_temper must be a stable release version, got %q", d.LatestTemper)
+	}
 	if err := d.validateRecords(); err != nil {
 		return err
 	}

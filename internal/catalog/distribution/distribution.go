@@ -50,11 +50,12 @@ type Source interface {
 }
 
 type Result struct {
-	Changed        bool     `json:"changed"`
-	DryRun         bool     `json:"dry_run"`
-	PreviousSHA256 string   `json:"previous_sha256,omitempty"`
-	Active         Identity `json:"active"`
-	Latest         Identity `json:"latest"`
+	TemperUpdate   *catalog.TemperUpdate `json:"temper_update,omitempty"`
+	Changed        bool                  `json:"changed"`
+	DryRun         bool                  `json:"dry_run"`
+	PreviousSHA256 string                `json:"previous_sha256,omitempty"`
+	Active         Identity              `json:"active"`
+	Latest         Identity              `json:"latest"`
 }
 
 // Verify binds exact catalog bytes to this platform's entry in a signed
@@ -132,6 +133,7 @@ func Update(ctx context.Context, root string, dry bool, trust publication.TrustR
 	}
 	result := Result{DryRun: dry, PreviousSHA256: observed.active.SHA256, Active: observed.active.Identity, Latest: named}
 	if named.SHA256 == observed.active.SHA256 {
+		result.TemperUpdate = observed.active.Document.TemperUpdate(buildinfo.Version)
 		// Another platform changed: nothing to download, but the newer
 		// sequence becomes the floor.
 		if named.Sequence > observed.floor.Sequence && !dry {
@@ -146,6 +148,7 @@ func Update(ctx context.Context, root string, dry bool, trust publication.TrustR
 		return Result{}, err
 	}
 	result.Changed, result.Active = true, candidate.Identity
+	result.TemperUpdate = candidate.Document.TemperUpdate(buildinfo.Version)
 	if dry {
 		return result, nil
 	}

@@ -52,7 +52,8 @@ unavailable, while retaining their saved presets and limits.
 Top level: `schema`, `platform` (`apple-silicon`), `date` (`YYYY-MM-DD`, when
 the catalog content last changed; the publisher refuses a date before the
 previous catalog's or in the future), `runtime.router`, `artifacts`,
-`templates`, `engines`, `presets`, optional `retired_presets` and `presentation`.
+`templates`, `engines`, `presets`, optional `retired_presets`, `latest_temper` and `presentation`. The latest stable
+Temper version is catalog advice and is omitted from compiled locks.
 
 - **Artifacts** pin model files: `sources` (each `hub`, `repo`, 40-character
   `revision`; Hugging Face is required, other hubs are download-only

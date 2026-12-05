@@ -158,6 +158,10 @@ func optionCard(option Option, mark string, focused bool, width int, colors fami
 	if strings.Contains(mark, "[x]") || strings.Contains(mark, "(*)") {
 		titleColor = colors.Check
 	}
+	bodyColor := colorText
+	if option.UpdatePrompt != "" {
+		titleColor, bodyColor = colorMuted, colorMuted
+	}
 	if mark != "" {
 		name = mark + " " + name
 	}
@@ -181,7 +185,7 @@ func optionCard(option Option, mark string, focused bool, width int, colors fami
 		lines = append(lines, lipgloss.NewStyle().Foreground(colorWarn).Background(background).Bold(true).Width(inner).Render(warning))
 	}
 	if option.Description != "" {
-		lines = append(lines, "", lipgloss.NewStyle().Foreground(colorText).Background(background).Width(inner).Render(option.Description))
+		lines = append(lines, "", lipgloss.NewStyle().Foreground(bodyColor).Background(background).Width(inner).Render(option.Description))
 	}
 	if option.AssessmentURL != "" {
 		lines = append(lines, lipgloss.NewStyle().Foreground(colors.Link).Background(background).Width(inner).Render("Assessment: "+option.AssessmentURL))
@@ -189,7 +193,9 @@ func optionCard(option Option, mark string, focused bool, width int, colors fami
 	if option.Details != "" {
 		lines = append(lines, "", lipgloss.NewStyle().Foreground(colorMuted).Background(background).Width(inner).Render(option.Details))
 	}
-	if option.DisabledReason != "" {
+	if option.UpdatePrompt != "" {
+		lines = append(lines, lipgloss.NewStyle().Foreground(colorWarn).Background(background).Bold(true).Width(inner).Render(option.UpdatePrompt))
+	} else if option.DisabledReason != "" {
 		lines = append(lines, lipgloss.NewStyle().Foreground(colorWarn).Background(background).Width(inner).Render("unavailable: "+option.DisabledReason))
 	}
 	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(border).

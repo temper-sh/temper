@@ -73,8 +73,9 @@ The tag workflow runs on a native GitHub-hosted macOS ARM64 runner. It:
 9. uses GitHub's REST API and the scoped workflow token to create a draft,
    upload both verified assets, and publish only after every prior gate passes.
 
-The catalog is published separately, before the tag, with `temper-catalog
-publish` ([publication contract](catalog-signing.md)). The tagged tree must
+The catalog is published separately with `temper-catalog publish`
+([publication contract](catalog-signing.md)). Publish a binary release before
+announcing its availability in the catalog. The tagged tree must
 include reviewed release notes at `docs/releases/<SEMVER>.md`; the workflow
 uses them as the release body.
 
