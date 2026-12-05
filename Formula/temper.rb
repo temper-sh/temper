@@ -3,13 +3,13 @@
 class Temper < Formula
   desc "Install and manage reproducible local AI configurations"
   homepage "https://github.com/temper-sh/temper"
-  url "https://github.com/temper-sh/temper/archive/refs/tags/v0.6.1.tar.gz"
-  sha256 "fafa7a6971f983e197e0d9d68ba2f3f227db462cf967ccd00b24618411d79db0"
+  url "https://github.com/temper-sh/temper/archive/refs/tags/v0.6.2.tar.gz"
+  sha256 "e7f5fb0e1d5647e7ecbcda9abcf5b2dd640116b23a9c2e083a7ff25e73052b05"
   license "0BSD"
 
   bottle do
-    root_url "https://github.com/temper-sh/temper/releases/download/v0.6.1"
-    sha256 cellar: :any_skip_relocation, arm64_sequoia: "49392ea256fbb6925afbb6c25829547065df26eed80131e5c667a5f9da43c48e"
+    root_url "https://github.com/temper-sh/temper/releases/download/v0.6.2"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "0a407bb7d7e7ad4f6df68d46e0e6a3f3e59e7b24cbe3a92b7890ed5e4d21119e"
   end
 
   depends_on "go" => :build
