@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	splitFirst     = "Q4/model-00001-of-00002.gguf"
+	splitSecond    = "Q4/model-00002-of-00002.gguf"
 	q6Commit       = "4ca720788d1e01f1bff70c033e0d0028fd02e502"
 	templateCommit = "855bffc49448e299789730ff92c9b8d834d6cc14"
 	q6SHA          = "6666666666666666666666666666666666666666666666666666666666666666"
@@ -41,6 +43,8 @@ func hub(t *testing.T) *huggingface.Client {
 			for _, path := range r.PostForm["paths"] {
 				if path == "Qwen3.8-27B-Q6_K.gguf" {
 					entries = append(entries, map[string]any{"type": "file", "path": path, "size": 136, "lfs": map[string]any{"oid": q6SHA, "size": 22900000000}})
+				} else if path == splitFirst || path == splitSecond {
+					entries = append(entries, map[string]any{"type": "file", "path": path, "lfs": map[string]any{"oid": q6SHA, "size": 500}})
 				}
 			}
 			json.NewEncoder(w).Encode(entries)
@@ -77,6 +81,34 @@ func read(t *testing.T, root, id string) catalog.UserPreset {
 		t.Fatal(err)
 	}
 	return u
+}
+
+func TestWeightsCommandIdentifiesSplitAndPreservesAnIncompatiblePreset(t *testing.T) {
+	c, root := withHub(t)
+	if _, d, code := run(t, c, root, "fork", mtp, "mine"); code != 0 {
+		t.Fatal(d)
+	}
+	path := userpreset.Path(root, "mine")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		files []string
+		want  string
+	}{
+		{[]string{splitFirst}, "declares 2 parts, selected 1"},
+		{[]string{splitSecond, splitFirst}, "split GGUF targets require Splash"},
+	} {
+		args := append([]string{"weights", "mine", "unsloth/Qwen3.8-27B-GGUF"}, tc.files...)
+		if _, d, code := run(t, c, root, args...); code == 0 || !strings.Contains(d, tc.want) {
+			t.Fatal(code, d)
+		}
+		after, err := os.ReadFile(path)
+		if err != nil || string(after) != string(before) {
+			t.Fatal("refusal changed the saved preset", err)
+		}
+	}
 }
 
 func TestWeightsHelperRecordsExactFactsAndKeepsTheModel(t *testing.T) {

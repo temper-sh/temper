@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/temper-sh/temper/internal/gguf"
 	patchsource "github.com/temper-sh/temper/internal/patch"
 	"github.com/temper-sh/temper/internal/render/engine"
 	"gopkg.in/yaml.v3"
@@ -267,8 +268,20 @@ func (d Document) validateFields() error {
 		if !sort.StringsAreSorted(layout.Model.Files) {
 			problem("layout %q model.files must be sorted", id)
 		}
-		if layout.Model.Format == "gguf" && len(layout.Model.Files) != 1 {
-			problem("layout %q gguf model must select exactly one file", id)
+		if layout.Model.Format == "gguf" {
+			// A standalone manifest can give a whole GGUF a custom filename.
+			if len(layout.Model.Files) != 1 || strings.HasSuffix(layout.Model.Files[0], ".gguf") {
+				if err := gguf.ValidateFiles(layout.Model.Files); err != nil {
+					problem("layout %q: %v", id, err)
+				}
+			}
+			if len(layout.Model.Files) > 1 {
+				if layout.Engine != engine.Splash || layout.Splash == nil || layout.Splash.Adapter != "splash/v2" {
+					problem("layout %q split GGUF targets require Splash local preparation (splash/v2)", id)
+				} else if err := engine.ValidateSplashSplit(layout.EngineVersion); err != nil {
+					problem("layout %q: %v", id, err)
+				}
+			}
 		}
 		if layout.Interface != "chat-completions" && layout.Interface != "reranking" {
 			problem("layout %q interface %q must be chat-completions or reranking", id, layout.Interface)

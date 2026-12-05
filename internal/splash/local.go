@@ -45,11 +45,12 @@ type localReceipt struct {
 	Entries  map[string]localEntry `json:"entries"`
 }
 
-func (m Material) localInventory() (map[string]localEntry, error) {
+func (m Material) localInventory(model string) (map[string]localEntry, error) {
 	if _, err := directories(m.root, m.path, false); err != nil {
 		return nil, err
 	}
 	allowed := map[string]bool{}
+	missingShards := map[string]bool{}
 	for _, file := range m.set.Files() {
 		if !strings.HasPrefix(file.Path, "model/") && !strings.HasPrefix(file.Path, "draft/") {
 			continue
@@ -61,7 +62,14 @@ func (m Material) localInventory() (map[string]localEntry, error) {
 		if err != nil {
 			return nil, err
 		}
-		allowed[filepath.Join(parent, filepath.Base(target))] = true
+		source := filepath.Join(parent, filepath.Base(target))
+		allowed[source] = true
+		if model != "" && strings.HasPrefix(file.Path, "model/") {
+			missingShards[source] = true
+		}
+	}
+	if len(missingShards) == 1 {
+		clear(missingShards) // Whole GGUFs may be renamed by the selected release.
 	}
 	base, err := filepath.EvalSymlinks(m.path)
 	if err != nil {
@@ -93,6 +101,11 @@ func (m Material) localInventory() (map[string]localEntry, error) {
 			if !allowed[absolute] && (inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) || filepath.IsAbs(inside)) {
 				return fmt.Errorf("Splash preparation links an unselected file: %s", rel)
 			}
+			// A split GGUF is loaded from numbered siblings in the served
+			// target directory. A link elsewhere cannot satisfy that contract.
+			if filepath.ToSlash(filepath.Dir(rel)) == model+"/target" && entry.Name() == filepath.Base(absolute) {
+				delete(missingShards, absolute)
+			}
 			value.Link = target
 		case entry.Type().IsRegular():
 			data, err := readRegular(path, 64<<20)
@@ -107,7 +120,13 @@ func (m Material) localInventory() (map[string]localEntry, error) {
 		entries[filepath.ToSlash(rel)] = value
 		return nil
 	})
-	return entries, err
+	if err != nil {
+		return nil, err
+	}
+	for shard := range missingShards {
+		return nil, fmt.Errorf("prepared Splash model is missing the selected GGUF shard %s", filepath.Base(shard))
+	}
+	return entries, nil
 }
 
 func (m Material) localRecord() (localReceipt, error) {
@@ -129,7 +148,7 @@ func (m Material) localRecord() (localReceipt, error) {
 	if !bytes.Equal(data, append(canonical, '\n')) || r.Identity != m.key || !fs.ValidPath(r.Model) || r.Model == "." {
 		return r, errors.New("Splash preparation receipt differs from selected inputs")
 	}
-	entries, err := m.localInventory()
+	entries, err := m.localInventory(r.Model)
 	if err != nil {
 		return r, err
 	}
@@ -225,7 +244,7 @@ func (m Material) prepareLocal(ctx context.Context, python string) error {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if _, err := m.localInventory(); err != nil {
+	if _, err := m.localInventory(""); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -251,7 +270,7 @@ func (m Material) prepareLocal(ctx context.Context, python string) error {
 	if err != nil || !filepath.IsAbs(model) || !fs.ValidPath(filepath.ToSlash(rel)) || rel == "." {
 		return errors.New("Splash returned a model directory outside its preparation")
 	}
-	entries, err := m.localInventory()
+	entries, err := m.localInventory(filepath.ToSlash(rel))
 	if err != nil {
 		return err
 	}

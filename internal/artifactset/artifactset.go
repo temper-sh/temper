@@ -159,8 +159,8 @@ func (s Set) Path() string {
 // Digest returns the lock entry's content-derived artifact-set identity.
 func (s Set) Digest() string { return s.digest }
 
-// ModelPath is the exact GGUF file or complete snapshot directory passed to
-// the selected engine.
+// ModelPath is the whole GGUF, the first numbered GGUF shard, or the snapshot
+// directory passed to the selected engine.
 func (s Set) ModelPath() string {
 	return filepath.Join(s.Path(), filepath.FromSlash(s.modelTarget))
 }

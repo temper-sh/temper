@@ -77,6 +77,42 @@ func TestLocalPreparationReusesVerifiedOutputWithoutStartingPython(t *testing.T)
 	}
 }
 
+func TestLocalPreparationRequiresBothNumberedTargetLinks(t *testing.T) {
+	const first = "quant/weights-00001-of-00002.gguf"
+	const second = "quant/weights-00002-of-00002.gguf"
+	const splitOutput = `test "$(basename "$5")" = weights-00001-of-00002.gguf
+mkdir -p "$7"
+models=$(cd "$7" && pwd -P)
+model="$models/.resolved/test"
+mkdir -p "$model/target"
+dir=$(cd "$(dirname "$5")" && pwd -P)
+for part in "$dir"/*.gguf; do ln -sf "$part" "$model/target/$(basename "$part")"; done
+`
+	const returned = `printf '"%s"\n' "$model"` + "\n"
+	for name, damage := range map[string]string{
+		"omitted":    `rm "$model/target/weights-00002-of-00002.gguf"`,
+		"duplicated": `ln -sf "$dir/weights-00001-of-00002.gguf" "$model/target/weights-00002-of-00002.gguf"`,
+		"misplaced":  `mv "$model/target/weights-00002-of-00002.gguf" "$model/"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := fixtureVersion(t, "1.7.6", first, second)
+			ctx := context.Background()
+			if err := m.Prepare(ctx, localExecutable(t, splitOutput+damage+"\n"+returned), nil); err == nil || !strings.Contains(err.Error(), "missing the selected GGUF shard") {
+				t.Fatal("incomplete assembly", err)
+			}
+			if _, err := m.ServerPath(); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("incomplete assembly received a receipt", err)
+			}
+			if err := m.Prepare(ctx, localExecutable(t, splitOutput+returned), nil); err != nil {
+				t.Fatal("retry with complete assembly", err)
+			}
+			if err := m.Prepare(ctx, "/must-not-execute", nil); err != nil {
+				t.Fatal("clean retry", err)
+			}
+		})
+	}
+}
+
 func TestLocalPreparationFailureCanResumeBeforeAdmission(t *testing.T) {
 	m := fixtureVersion(t, "1.7.0")
 	failure := localExecutable(t, "mkdir -p \"$7\"\nprintf 'unfinished' > \"$7/partial\"\nexit 1\n")

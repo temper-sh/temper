@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/temper-sh/temper/internal/catalog"
+	"github.com/temper-sh/temper/internal/gguf"
 	"github.com/temper-sh/temper/internal/huggingface"
 	"github.com/temper-sh/temper/internal/modelmemory"
 	templatepatch "github.com/temper-sh/temper/internal/patch"
@@ -206,10 +207,13 @@ func (c Command) weightsRecord(ctx context.Context, repository string, patterns 
 	}
 	format := o.format
 	if format == "" {
-		if len(files) != 1 || !strings.HasSuffix(files[0].Path, ".gguf") {
+		if !strings.HasSuffix(files[0].Path, ".gguf") {
 			return fail(errors.New("say which format these files are with --format gguf, mlx-safetensors or safetensors"))
 		}
 		format = "gguf"
+	}
+	if format == "gguf" {
+		slices.SortFunc(files, func(a, b catalog.File) int { return strings.Compare(a.Path, b.Path) })
 	}
 	license := materialLicense(o.license, r.License)
 	wid := o.recordID
@@ -222,7 +226,10 @@ func (c Command) weightsRecord(ctx context.Context, repository string, patterns 
 	record := catalog.UserArtifact{Artifact: catalog.Artifact{Format: format, Files: files, License: license,
 		Sources: []catalog.Source{{Hub: catalog.HubHuggingFace, Repo: repo, Revision: r.Commit}}}, SameModelAs: o.sameModelAs}
 	memoryWarning := ""
-	if format == "gguf" && len(files) == 1 {
+	if format == "gguf" {
+		if err := gguf.ValidateFiles(record.FilePaths()); err != nil {
+			return fail(err)
+		}
 		metadataCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		stream, readErr := c.Hub.Open(metadataCtx, repo, r.Commit, files[0].Path)
 		if readErr == nil {

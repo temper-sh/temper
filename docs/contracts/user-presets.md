@@ -414,9 +414,11 @@ document. They read the root's active catalog, so run `temper catalog update
 --root PATH` first. The revision defaults to `main` and is recorded as its
 exact commit. `HF_TOKEN` is used for gated repositories. `weights` and
 `template` change a file only when the result still compiles.
-For GGUF weights, the helper also reads a bounded header from the pinned file
-to obtain supported attention-cache geometry. Unsupported or missing metadata
-is reported as unknown; no full weight download is needed.
+For a split GGUF target on Splash 1.7 or a later 1.x release, select every numbered part. A quoted
+pattern such as `'Q4_K_M/model-*-of-*.gguf'` can select the set in one command.
+The helper reads a bounded GGUF header from the single file or the first
+numbered part to obtain supported attention-cache geometry. If the metadata is
+missing or unsupported, the estimate is unknown.
 
 `check` and setup share the [memory assessment](memory-estimates.md).
 `memory_estimate.basis` identifies a matching catalog measurement or an estimate.

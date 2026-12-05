@@ -140,7 +140,7 @@ func (c Command) Run(ctx context.Context, args []string, stdout, stderr io.Write
 	case "weights":
 		f.StringVar(&o.recordID, "weights-id", "", "`ID` for the weights record (default: from the first file name)")
 		f.StringVar(&o.sameModelAs, "same-model-as", "", "`ID` of the catalog weights these are another build of (a fork from the origin's repository gets the origin's)")
-		f.StringVar(&o.format, "format", "", "`FORMAT` gguf, mlx-safetensors or safetensors (default: gguf for one .gguf file)")
+		f.StringVar(&o.format, "format", "", "`FORMAT` gguf, mlx-safetensors or safetensors (default: gguf for one model or its numbered parts)")
 		f.StringVar(&o.license, "license", "", "`TEXT` license (default: the one the model card declares)")
 	case "template":
 		f.StringVar(&o.recordID, "template-id", "", "`ID` for the template record (default: ID-template)")

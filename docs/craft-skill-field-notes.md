@@ -1188,3 +1188,13 @@ hash checks and symlink/directory/other-hidden-file refusals stay effective.
 Full Go tests, vet, race, formatting and changed-document links pass. The
 existing filesystem boundary and black-box tests were sufficient; no new
 abstraction or skill change was needed.
+
+## Split GGUF targets for Splash
+
+The existing artifact and lock already pin each file. The data-modeling
+guidance kept both target shards in that record and the DFlash2 draft in its
+own artifact. Reliable-effects and testing guidance exposed a preparation
+failure when the returned directory links only the first shard.
+The [preparation tests](../internal/splash/local_test.go) exercise
+missing, duplicated and misplaced links, recovery before receipt publication,
+and reuse after success. No craft skill change is needed.

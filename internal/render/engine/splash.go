@@ -57,6 +57,18 @@ func SplashLocalPreparation(version string) (bool, error) {
 	return !v.LessThan(semver.MustParse("1.7.0")), nil
 }
 
+// ValidateSplashSplit checks for the release API that discovers GGUF siblings.
+func ValidateSplashSplit(version string) error {
+	local, err := SplashLocalPreparation(version)
+	if err != nil {
+		return err
+	}
+	if !local {
+		return errors.New("split GGUF targets require Splash 1.7 or later in the 1.x series")
+	}
+	return nil
+}
+
 func (c SplashConfig) Validate() error {
 	if c.KVCache != "int8" && c.KVCache != "bf16" {
 		return errors.New("Splash kv_cache must be int8 or bf16")

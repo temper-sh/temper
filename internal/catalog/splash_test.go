@@ -17,7 +17,8 @@ import (
 
 const splashLayout = "qwen3.8-27b-q4xl-splash"
 
-func TestSplash17ProjectsReleaseAndRendersBothProcessesAtPreparedPath(t *testing.T) {
+func splash17Catalog(t *testing.T) catalog.Document {
+	t.Helper()
 	doc := splashCatalog(t)
 	p := doc.Presets[splashLayout]
 	e := doc.Engines[p.Engine]
@@ -31,6 +32,11 @@ func TestSplash17ProjectsReleaseAndRendersBothProcessesAtPreparedPath(t *testing
 		p.Profiles[i].EngineConfig.Splash.Kind = "splash/v2"
 	}
 	doc.Presets[splashLayout] = p
+	return doc
+}
+
+func TestSplash17ProjectsReleaseAndRendersBothProcessesAtPreparedPath(t *testing.T) {
+	doc := splash17Catalog(t)
 	locked := compileSplash(t, doc)
 	raw, _ := json.Marshal(locked)
 	var round catalog.Lock
@@ -79,6 +85,58 @@ func TestSplash17ProjectsReleaseAndRendersBothProcessesAtPreparedPath(t *testing
 				t.Fatal("render generation lost the exact relaunch identity", requirement)
 			}
 		}
+	}
+}
+
+func TestSplashSplitGGUFLocksEachTargetShard(t *testing.T) {
+	doc := splash17Catalog(t)
+	p := doc.Presets[splashLayout]
+	a := doc.Artifacts[p.Artifact]
+	a.Files = []catalog.File{
+		{Path: "quant/model-00001-of-00002.gguf", Bytes: 7, SHA256: strings.Repeat("a", 64)},
+		{Path: "quant/model-00002-of-00002.gguf", Bytes: 5, SHA256: strings.Repeat("b", 64)},
+	}
+	p.Artifact, p.Template = "split-target", catalog.BuiltinTemplate
+	doc.Artifacts[p.Artifact], doc.Presets[splashLayout] = a, p
+	original := compileSplash(t, doc)
+	raw, err := catalog.MarshalLock(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked, err := catalog.ParseLock(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr, err := locked.Projections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout := pr.Manifest.Layouts[splashLayout]
+	entry := pr.Artifacts.Entries[splashLayout]
+	if !slices.Equal(layout.Model.Files, a.FilePaths()) || len(entry.Files) != len(a.Files) {
+		t.Fatal(layout.Model, entry.Files)
+	}
+	for i, f := range a.Files {
+		if entry.Files[i].Name != f.Path || entry.Files[i].SHA256 != f.SHA256 {
+			t.Fatal("shard identity lost", f, entry.Files[i])
+		}
+	}
+	if entry.Draft == nil || entry.Draft.Repo == entry.Repo {
+		t.Fatal("draft lost its independent source")
+	}
+	a.Files[1].SHA256 = strings.Repeat("c", 64)
+	if catalog.SameExecution(original, compileSplash(t, doc)) {
+		t.Fatal("changed second shard reused execution identity")
+	}
+	layout.EngineVersion = "1.3.2"
+	pr.Manifest.Layouts[splashLayout] = layout
+	if err := pr.Manifest.Validate(); err == nil || !strings.Contains(err.Error(), "split GGUF") {
+		t.Fatal("legacy preparation accepted a split in a standalone manifest", err)
+	}
+	a.Files = a.Files[:1]
+	doc.Artifacts[p.Artifact] = a
+	if _, err := catalog.CompilePreset(doc, splashLayout, 0, 0, doc.Runtime.Router.Target); err == nil || !strings.Contains(err.Error(), "GGUF split") {
+		t.Fatal("incomplete artifact accepted", err)
 	}
 }
 

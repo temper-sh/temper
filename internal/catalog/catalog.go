@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/temper-sh/temper/internal/gguf"
 	"github.com/temper-sh/temper/internal/modelmemory"
 	templatepatch "github.com/temper-sh/temper/internal/patch"
 	"github.com/temper-sh/temper/internal/render/engine"
@@ -86,6 +87,15 @@ type Artifact struct {
 
 // HuggingFace is the source this Temper downloads from.
 func (a Artifact) HuggingFace() Source { return huggingFace(a.Sources) }
+
+// FilePaths returns the selected repository paths in declaration order.
+func (a Artifact) FilePaths() []string {
+	names := make([]string, len(a.Files))
+	for i, f := range a.Files {
+		names[i] = f.Path
+	}
+	return names
+}
 
 // Template is one chat template file, optionally rewritten by a closed,
 // versioned Temper transform.
@@ -415,10 +425,10 @@ func validateArtifact(id string, a Artifact) error {
 		}
 		return errors.New("requires config, tokenizer and safetensors weights")
 	}
-	if a.Format != "gguf" || len(a.Files) != 1 || !strings.HasSuffix(a.Files[0].Path, ".gguf") {
-		return errors.New("this executable slice requires one complete GGUF")
+	if a.Format != "gguf" {
+		return fmt.Errorf("unsupported artifact format %q", a.Format)
 	}
-	return nil
+	return gguf.ValidateFiles(a.FilePaths())
 }
 
 func completeSnapshot(files []File) bool {
@@ -553,6 +563,17 @@ func (d Document) validatePreset(id string, p Preset) error {
 	if !ok {
 		return fmt.Errorf("references unknown engine %q", p.Engine)
 	}
+	if a.Format == "gguf" && len(a.Files) > 1 {
+		// Moving Splash releases are checked again once their version is resolved.
+		if e.Family() != engine.Splash || e.Adapter != "splash/v2" {
+			return errors.New("split GGUF targets require Splash local preparation (splash/v2)")
+		}
+		if e.Supply.Release != nil {
+			if err := engine.ValidateSplashSplit(e.Supply.Release.Version); err != nil {
+				return err
+			}
+		}
+	}
 	if len(p.Profiles) == 0 {
 		return errors.New("requires at least one profile")
 	}
@@ -603,7 +624,7 @@ func (d Document) validatePreset(id string, p Preset) error {
 	}
 	if p.ProjectorArtifact != "" {
 		projector, ok := d.Artifacts[p.ProjectorArtifact]
-		if !ok || projector.Format != "gguf" || e.Family() != engine.LlamaServer || p.Interface != engine.InterfaceChatCompletions || !slices.Equal(p.Modalities, []string{"text", "image"}) {
+		if !ok || projector.Format != "gguf" || len(projector.Files) != 1 || e.Family() != engine.LlamaServer || p.Interface != engine.InterfaceChatCompletions || !slices.Equal(p.Modalities, []string{"text", "image"}) {
 			return errors.New("requires an exact GGUF projector for llama-server image input")
 		}
 	}
@@ -633,7 +654,7 @@ func (d Document) validatePreset(id string, p Preset) error {
 			if !ok || draft.Format != "safetensors" || len(draft.Files) != 1 || !strings.HasSuffix(draft.Files[0].Path, ".safetensors") || p.Speculation.Method != "mtp" {
 				return errors.New("Rapid MLX MTP requires one exact MLX safetensors sidecar")
 			}
-		} else if !ok || e.Family() != engine.LlamaServer || draft.Format != "gguf" || (p.Speculation.Method != "mtp" && p.Speculation.Method != "dflash" && p.Speculation.Method != "dflash2") {
+		} else if !ok || e.Family() != engine.LlamaServer || draft.Format != "gguf" || len(draft.Files) != 1 || (p.Speculation.Method != "mtp" && p.Speculation.Method != "dflash" && p.Speculation.Method != "dflash2") {
 			return errors.New("requires an exact GGUF draft for llama-server MTP or DFlash")
 		}
 	} else if p.Speculation.DraftArtifact != "" {

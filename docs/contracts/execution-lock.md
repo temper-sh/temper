@@ -362,6 +362,15 @@ quality, latency and memory evidence. Omitted output limits use remaining
 context; an explicit limit becomes a router request default that clients can
 override.
 
+With local preparation, one target artifact can contain a complete numbered
+GGUF split. List the sibling files in order, from
+`MODEL-00001-of-0000N.gguf` through part N, with the same repository
+directory, basename prefix and total. Each part has its own byte count and
+SHA-256. Temper passes the first part to Splash and verifies that the prepared
+target links every part under its original name. The DFlash2 draft keeps its
+own artifact and revision. Other adapters currently require a single file
+for a GGUF target.
+
 The frozen test catalogs in `internal/testfixture/testdata/` exercise these
 contracts. Results and the cited studies own capability claims.
 
